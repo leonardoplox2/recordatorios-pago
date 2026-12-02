@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:            # permite que el frontend (5173) llame al gateway
+            cors-configurations:
+              '[/**]':
+                allowed-origins: "http://localhost:5173"
+                allowed-methods: "*"
+                allowed-headers: "*"
+          routes:                # si la URL empieza con Path → envía a uri
+            - id: clientes
+              uri: lb://ms-clientes        # lb = busca el servicio en Eureka
+              predicates:
+                - Path=/api/clientes/**,/api/deudas/**
+            - id: recordatorios
+              uri: lb://ms-recordatorios
+              predicates:
+                - Path=/api/recordatorios/**
+            - id: ia
+              uri: lb://ms-ia
+              predicates:
+                - Path=/api/ia/**
+            - id: telegram
+              uri: lb://ms-telegram
+              predicates:
+                - Path=/api/telegram/**
+            - id: seguimiento
+              uri: lb://ms-seguimiento
+              predicates:
+                - Path=/api/seguimiento/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

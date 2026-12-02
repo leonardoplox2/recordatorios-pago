@@ -1,0 +1,34 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: ms-telegram
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    listener:
+      simple:
+        retry:
+          enabled: true
+          max-attempts: 3
+        default-requeue-rejected: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+telegram:
+  token: ${TELEGRAM_BOT_TOKEN:}            # vacío = modo SIMULACIÓN (nunca escribas el token aquí)
+  bot-username: ${TELEGRAM_BOT_USERNAME:}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

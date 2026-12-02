@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"   # 5433 en tu PC por si ya tienes otro Postgres en 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data                                  # los datos sobreviven al reinicio
+      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro # crea las 3 bases
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"     # lo usan los microservicios
+      - "15672:15672"   # panel web (guest / guest)
+
+volumes:
+  pgdata:

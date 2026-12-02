@@ -1,0 +1,38 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ms-clientes          # con este nombre lo encuentra el gateway (lb://ms-clientes)
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/db_clientes
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update         # crea o actualiza las tablas a partir de las clases @Entity
+    open-in-view: false        # la BD solo se usa dentro de los Service (más ordenado y eficiente)
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    listener:
+      simple:
+        retry:
+          enabled: true          # si el listener falla, reintenta...
+          max-attempts: 3        # ...hasta 3 veces
+        default-requeue-rejected: false   # y luego descarta el mensaje (evita un bucle infinito de errores)
+  mvc:
+    problemdetails:
+      enabled: true            # errores en formato estándar RFC 9457 (el del contrato)
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

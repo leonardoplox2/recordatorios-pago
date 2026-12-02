@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+.idea/
+*.iml
+.vscode/
+.env
+*.log
+
+# Notas locales de Claude (no se suben)
+CLAUDE.md
+.claude/
+.omc/

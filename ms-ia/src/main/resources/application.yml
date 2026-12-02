@@ -1,0 +1,39 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: ms-ia
+  ai:
+    ollama:
+      base-url: ${OLLAMA_URL:http://127.0.0.1:11434}   # 127.0.0.1: Ollama en Windows no escucha en IPv6
+      chat:
+        model: qwen2.5:7b
+        temperature: 0.4        # 0 = siempre igual · 1 = muy creativo. 0.4: variado pero sin inventar
+  http:
+    clients:
+      read-timeout: 60s         # si Ollama tarda más, se corta y se usa plantilla (seguridad, amenaza 7)
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    listener:
+      simple:
+        retry:
+          enabled: true
+          max-attempts: 3
+        default-requeue-rejected: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
