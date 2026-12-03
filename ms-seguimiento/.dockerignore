@@ -1,0 +1,5 @@
+# No enviar a Docker lo que no hace falta para compilar
+target/
+.idea/
+*.iml
+HELP.md

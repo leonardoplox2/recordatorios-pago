@@ -1,20 +1,111 @@
+# Sistema completo:  docker compose up -d --build
+# Claves en .env (ver .env.example). Token de Telegram: $env:TELEGRAM_BOT_TOKEN (sin token = SIMULACIÓN)
+
+# ---- Configuración común de los servicios Java (se reutiliza con <<: *java) ----
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 512m                        # 7 JVM en una laptop: cada una con tope de memoria
+  environment: &env
+    EUREKA_URL: http://eureka-server:8761/eureka   # dentro de Docker se usa el nombre del servicio, no localhost
+    RABBIT_HOST: rabbitmq
+    SPRING_RABBITMQ_USERNAME: ${RABBIT_USER:?Falta RABBIT_USER en .env}
+    SPRING_RABBITMQ_PASSWORD: ${RABBIT_PASS:?Falta RABBIT_PASS en .env}
+    DB_HOST: postgres
+    DB_PORT: 5432                        # puerto interno del contenedor (el 5433 es solo para tu PC)
+    DB_USER: postgres
+    DB_PASS: ${DB_PASS:?Falta DB_PASS en .env}
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75     # la JVM usa hasta el 75 % de sus 512 MB
+  depends_on:                            # no arrancar hasta que la BD y RabbitMQ respondan
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    eureka-server: { condition: service_started }
+
 services:
+  # ---------- Infraestructura ----------
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASS:?Falta DB_PASS en .env}
     ports:
-      - "5433:5432"   # 5433 en tu PC por si ya tienes otro Postgres en 5432
+      - "127.0.0.1:5433:5432"            # solo desde tu PC (para psql o mvnw), no desde la red
     volumes:
-      - pgdata:/var/lib/postgresql/data                                  # los datos sobreviven al reinicio
-      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro # crea las 3 bases
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:                         # guest/guest solo funciona desde localhost: se crea otro usuario
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:?Falta RABBIT_USER en .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASS:?Falta RABBIT_PASS en .env}
     ports:
-      - "5672:5672"     # lo usan los microservicios
-      - "15672:15672"   # panel web (guest / guest)
+      - "127.0.0.1:15672:15672"          # panel web, solo desde tu PC
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+
+  # ---------- Microservicios ----------
+  eureka-server:
+    build: ./eureka-server
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+
+  api-gateway:
+    <<: *java
+    build: ./api-gateway
+    ports:
+      - "8080:8080"                      # única entrada a la API
+
+  ms-clientes:
+    <<: *java
+    build: ./ms-clientes
+
+  ms-recordatorios:
+    <<: *java
+    build: ./ms-recordatorios
+
+  ms-ia:
+    <<: *java
+    build: ./ms-ia
+    environment:
+      <<: *env
+      # Ollama corre en tu PC (fuera de Docker). Si no responde, ms-ia usa plantillas
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ms-telegram:
+    <<: *java
+    build: ./ms-telegram
+    environment:
+      <<: *env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}          # se toma de tu terminal, nunca de un archivo
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+
+  ms-seguimiento:
+    <<: *java
+    build: ./ms-seguimiento
+
+  # ---------- Frontend ----------
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080   # el navegador llama al gateway desde tu PC
+    restart: unless-stopped
+    ports:
+      - "5173:8080"
+    depends_on:
+      - api-gateway
 
 volumes:
   pgdata:

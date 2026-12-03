@@ -1,6 +1,10 @@
 package pe.recordatorios.clientes.controller;
 
+import org.hibernate.query.sqm.PathElementException;
+import org.hibernate.query.sqm.UnknownPathException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.core.PropertyReferenceException;   // Spring Data 4: paquete core (antes mapping)
 import org.springframework.http.*;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -32,5 +36,22 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     public ProblemDetail duplicado(DataIntegrityViolationException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "El DNI o el chat de Telegram ya está registrado");
+    }
+
+    // 400: ?sort=campoQueNoExiste (consultas derivadas: lo detecta Spring Data)
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail ordenInvalido(PropertyReferenceException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "No se puede ordenar por '" + ex.getPropertyName() + "'");
+    }
+
+    // 400: lo mismo en consultas @Query (lo detecta Hibernate y lo envuelve en varias capas)
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    public ProblemDetail ordenInvalidoJpql(InvalidDataAccessApiUsageException ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof UnknownPathException || t instanceof PathElementException) {
+                return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "No se puede ordenar por ese campo");
+            }
+        }
+        throw ex;   // otro uso indebido = error del programa → sigue siendo 500
     }
 }
