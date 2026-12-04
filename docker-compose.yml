@@ -15,6 +15,7 @@ x-java: &java
     DB_USER: postgres
     DB_PASS: ${DB_PASS:?Falta DB_PASS en .env}
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75     # la JVM usa hasta el 75 % de sus 512 MB
+    TZ: America/Lima                     # sin esto el contenedor usa UTC: "hoy" y las 10:00 serían de otra zona
   depends_on:                            # no arrancar hasta que la BD y RabbitMQ respondan
     postgres: { condition: service_healthy }
     rabbitmq: { condition: service_healthy }
@@ -54,28 +55,34 @@ services:
   # ---------- Microservicios ----------
   eureka-server:
     build: ./eureka-server
+    image: recordatorios/eureka-server:1.0         # nombre de la imagen (se usa en el paquete de entrega)
     restart: unless-stopped
     mem_limit: 512m
     environment:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+      TZ: America/Lima
 
   api-gateway:
     <<: *java
     build: ./api-gateway
+    image: recordatorios/api-gateway:1.0         # nombre de la imagen (se usa en el paquete de entrega)
     ports:
       - "8080:8080"                      # única entrada a la API
 
   ms-clientes:
     <<: *java
     build: ./ms-clientes
+    image: recordatorios/ms-clientes:1.0         # nombre de la imagen (se usa en el paquete de entrega)
 
   ms-recordatorios:
     <<: *java
     build: ./ms-recordatorios
+    image: recordatorios/ms-recordatorios:1.0         # nombre de la imagen (se usa en el paquete de entrega)
 
   ms-ia:
     <<: *java
     build: ./ms-ia
+    image: recordatorios/ms-ia:1.0         # nombre de la imagen (se usa en el paquete de entrega)
     environment:
       <<: *env
       # Ollama corre en tu PC (fuera de Docker). Si no responde, ms-ia usa plantillas
@@ -86,6 +93,7 @@ services:
   ms-telegram:
     <<: *java
     build: ./ms-telegram
+    image: recordatorios/ms-telegram:1.0         # nombre de la imagen (se usa en el paquete de entrega)
     environment:
       <<: *env
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}          # se toma de tu terminal, nunca de un archivo
@@ -94,9 +102,11 @@ services:
   ms-seguimiento:
     <<: *java
     build: ./ms-seguimiento
+    image: recordatorios/ms-seguimiento:1.0         # nombre de la imagen (se usa en el paquete de entrega)
 
   # ---------- Frontend ----------
   frontend:
+    image: recordatorios/frontend:1.0
     build:
       context: ./frontend
       args:

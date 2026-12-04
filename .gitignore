@@ -11,3 +11,6 @@ dist/
 CLAUDE.md
 .claude/
 .omc/
+
+# Paquete ejecutable (pesa ~1 GB: se entrega aparte, no va a GitHub)
+entrega/

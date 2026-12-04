@@ -43,8 +43,9 @@ public class ProgramadorService {
             var fecha = e.fechaVencimiento().plusDays(dia).atTime(est.horaEnvio());
             if (fecha.isAfter(ahora)) nuevos.add(nuevo(e, dia, fecha, est.nivel(), estado));   // los del pasado no
         }
-        // Deuda registrada ya vencida: un aviso inmediato (solo al crearla, para no repetirlo en cada cambio)
-        if (nuevos.isEmpty() && esNueva) {
+        // Deuda recién registrada: aviso inmediato para que el cliente se entere desde el primer día
+        // (solo al crearla, no en cada prórroga). diaRelativo = días respecto al vencimiento (-10 = faltan 10)
+        if (esNueva) {
             int dia = (int) ChronoUnit.DAYS.between(e.fechaVencimiento(), ahora.toLocalDate());
             nuevos.add(nuevo(e, dia, ahora, est.nivel(), estado));
         }

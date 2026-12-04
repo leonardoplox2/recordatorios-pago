@@ -5,6 +5,7 @@ import { dinero, fechaHora } from '../formato.js'
 import { botonPrincipal, botonSecundario, campo, marcoTabla } from '../estilos.js'
 import Problema from '../componentes/Problema.jsx'
 import Paginacion from '../componentes/Paginacion.jsx'
+import AnalisisIA from '../componentes/AnalisisIA.jsx'
 
 const SITUACION = {
   AL_DIA: { texto: 'Al día', clase: 'text-aldia' },
@@ -89,6 +90,7 @@ function FilaCliente({ cliente: c, bot, alCambiar }) {
   const [codigo, setCodigo] = useState(null)   // { codigo, expiraEn }
   const [error, setError] = useState(null)
   const [copiado, setCopiado] = useState(false)
+  const [verIa, setVerIa] = useState(false)   // panel "Análisis IA" desplegado
   const situacion = SITUACION[c.estadoPago] ?? { texto: c.estadoPago ?? '—', clase: '' }   // estado nuevo o vacío: no romper la tabla
 
   async function vincular() {
@@ -131,7 +133,10 @@ function FilaCliente({ cliente: c, bot, alCambiar }) {
             ? <span className="text-aldia">Vinculado</span>
             : <button className="text-sello underline underline-offset-2 hover:no-underline" onClick={vincular}>Vincular</button>}
         </td>
-        <td className="px-4 py-3 text-right">
+        <td className="whitespace-nowrap px-4 py-3 text-right">
+          <button className="mr-4 text-sm font-bold text-sello hover:underline" aria-expanded={verIa} onClick={() => setVerIa((v) => !v)}>
+            {verIa ? 'Ocultar análisis' : 'Análisis IA'}
+          </button>
           <button className="text-sm text-tinta/60 hover:text-vencida" onClick={eliminar}>Eliminar</button>
         </td>
       </tr>
@@ -153,6 +158,14 @@ function FilaCliente({ cliente: c, bot, alCambiar }) {
                 El cliente debe enviar <code>/start {codigo.codigo}</code> al bot.
               </p>
             )}
+          </td>
+        </tr>
+      )}
+
+      {verIa && (
+        <tr>
+          <td colSpan={7} className="bg-black/20 px-4 py-5">
+            <AnalisisIA cliente={c} />
           </td>
         </tr>
       )}
