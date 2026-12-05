@@ -9,11 +9,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import pe.recordatorios.telegram.cliente.ClienteDto;
 import pe.recordatorios.telegram.cliente.ClientesClient;
+import pe.recordatorios.telegram.cliente.DeudaDto;
 import pe.recordatorios.telegram.cliente.Vinculacion;
+import pe.recordatorios.telegram.evento.ComprobanteEvento;
 import pe.recordatorios.telegram.evento.RabbitConfig;
 import pe.recordatorios.telegram.evento.RespuestaEvento;
 import pe.recordatorios.telegram.tg.TelegramApi;
 import pe.recordatorios.telegram.tg.TgTipos.CallbackQuery;
+import pe.recordatorios.telegram.tg.TgTipos.Message;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,6 +30,7 @@ public class Bot {
 
     private static final int MAX_POR_MINUTO = 20;   // amenaza 8
     private static final int MAX_TEXTO = 500;
+    private static final long ESPERA_VOUCHER_MS = 30 * 60_000;   // tras «Ya pagué» hay 30 min para enviar el voucher
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String NO_VINCULADO = """
             Hola. Este chat aún no está vinculado.
@@ -38,6 +42,7 @@ public class Bot {
 
     private long offset = 0;                               // siguiente update a pedir
     private final Map<Long, long[]> ventanas = new HashMap<>();   // chatId → {minuto, mensajes}
+    private final Map<Long, long[]> esperandoVoucher = new HashMap<>();   // chatId → {deudaId, expira (ms)}
 
     // Al apagar: Telegram solo da por leído un update cuando se pide el siguiente offset.
     // Sin esto, el último lote se atendería otra vez al reiniciar (respuestas duplicadas).
@@ -57,6 +62,8 @@ public class Bot {
                     alPulsarBoton(u.callbackQuery());
                 } else if (u.message() != null && u.message().text() != null) {
                     alEscribir(u.message().chat().id(), u.message().text().trim());
+                } else if (u.message() != null && (u.message().photo() != null || u.message().document() != null)) {
+                    alRecibirArchivo(u.message().chat().id(), u.message());
                 }
             } catch (Exception e) {
                 log.warn("Update {} no atendido ({})", u.updateId(), e.getClass().getSimpleName());
@@ -142,9 +149,69 @@ public class Bot {
             return;
         }
         publicar(cliente.id(), deudaId, chatId, tipo, null);
-        api.enviar(chatId, tipo.equals("YA_PAGUE")
-                ? "Gracias. Registramos tu reporte de pago de %s; el administrador lo confirmará.".formatted(deuda.concepto())
-                : "Tu solicitud de prórroga de %s fue enviada al administrador.".formatted(deuda.concepto()), null);
+        if (tipo.equals("YA_PAGUE")) {
+            esperandoVoucher.put(chatId, new long[]{deudaId, System.currentTimeMillis() + ESPERA_VOUCHER_MS});
+            api.enviar(chatId, ("Gracias. Registramos tu reporte de pago de %s.%n"
+                    + "Ahora envía aquí una foto o PDF del voucher para que el administrador confirme tu pago.")
+                    .formatted(deuda.concepto()), null);
+        } else {
+            api.enviar(chatId, "Tu solicitud de prórroga de %s fue enviada al administrador.".formatted(deuda.concepto()), null);
+        }
+    }
+
+    // Foto o PDF del voucher. Solo se guarda su file_id: la imagen se queda en Telegram (amenaza 11)
+    private void alRecibirArchivo(long chatId, Message m) {
+        if (!permitido(chatId)) return;
+        var cliente = clientes.clienteDeChat(chatId);
+        if (cliente == null) {
+            api.enviar(chatId, NO_VINCULADO, null);
+            return;
+        }
+        String archivoId;
+        Long tamano;
+        if (m.photo() != null && !m.photo().isEmpty()) {
+            var foto = m.photo().get(m.photo().size() - 1);   // la de mayor resolución
+            archivoId = foto.fileId();
+            tamano = foto.fileSize();
+        } else {
+            var doc = m.document();
+            var mime = doc.mimeType() == null ? "" : doc.mimeType();
+            if (!mime.startsWith("image/") && !mime.equals("application/pdf")) {
+                api.enviar(chatId, "Envía el voucher como foto o como archivo PDF.", null);
+                return;
+            }
+            archivoId = doc.fileId();
+            tamano = doc.fileSize();
+        }
+        if (archivoId == null) return;
+        if (tamano != null && tamano > TelegramApi.MAX_ARCHIVO) {
+            api.enviar(chatId, "El archivo pesa más de 10 MB. Envía una foto del voucher.", null);
+            return;
+        }
+        var deuda = deudaDelVoucher(chatId, cliente);
+        if (deuda == null) {
+            api.enviar(chatId, "Para enviar un voucher, primero pulsa «Ya pagué» en el recordatorio de esa deuda.", null);
+            return;
+        }
+        esperandoVoucher.remove(chatId);
+        rabbit.convertAndSend(RabbitConfig.EXCHANGE, "comprobante.recibido",
+                new ComprobanteEvento(deuda.id(), cliente.id(), archivoId, LocalDateTime.now()));
+        publicar(cliente.id(), deuda.id(), chatId, "COMPROBANTE", null);
+        api.enviar(chatId, "Voucher recibido para %s. El administrador lo revisará y confirmará tu pago."
+                .formatted(deuda.concepto()), null);
+    }
+
+    // ¿A qué deuda va el voucher? La del último «Ya pagué» (si no venció la espera)
+    // o, si no hay, la única deuda del cliente con pago reportado
+    private DeudaDto deudaDelVoucher(long chatId, ClienteDto cliente) {
+        var espera = esperandoVoucher.get(chatId);
+        if (espera != null && espera[1] > System.currentTimeMillis()) {
+            var d = clientes.deudaOrNull(espera[0]);
+            if (d != null && d.clienteId().equals(cliente.id()) && !"PAGADA".equals(d.estado())) return d;
+        }
+        var reportadas = clientes.deudas(cliente.id()).stream()
+                .filter(d -> "PAGO_REPORTADO".equals(d.estado())).toList();
+        return reportadas.size() == 1 ? reportadas.get(0) : null;
     }
 
     private void enviarDeudas(long chatId, ClienteDto c) {

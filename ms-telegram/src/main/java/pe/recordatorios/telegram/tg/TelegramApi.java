@@ -8,6 +8,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import pe.recordatorios.telegram.tg.TgTipos.Respuesta;
+import pe.recordatorios.telegram.tg.TgTipos.TgFile;
 import pe.recordatorios.telegram.tg.TgTipos.Update;
 
 import java.time.Duration;
@@ -20,7 +21,10 @@ public class TelegramApi {
 
     private static final int ESPERA_SEGUNDOS = 25;   // long polling: Telegram retiene la petición hasta 25 s
 
+    public static final long MAX_ARCHIVO = 10 * 1024 * 1024;   // vouchers: hasta 10 MB
+
     private final RestClient http;
+    private final RestClient archivos;
     private final boolean simulacion;
 
     public TelegramApi(@Value("${telegram.token:}") String token) {
@@ -32,6 +36,40 @@ public class TelegramApi {
                 .baseUrl("https://api.telegram.org/bot" + token + "/")   // el token va en la URL → nunca loguear la URL
                 .requestFactory(factory)
                 .build();
+        this.archivos = RestClient.builder()
+                .baseUrl("https://api.telegram.org/file/bot" + token + "/")   // también lleva el token
+                .requestFactory(factory)
+                .build();
+    }
+
+    /** Archivo descargado de Telegram (voucher). */
+    public record Archivo(byte[] bytes, String contentType) {}
+
+    /** Descarga un archivo enviado al bot. null si no existe, es muy grande o Telegram no responde. */
+    public Archivo descargar(String fileId) {
+        if (simulacion) return null;
+        var r = llamar("getFile", Map.of("file_id", fileId), new ParameterizedTypeReference<Respuesta<TgFile>>() {});
+        if (!r.ok() || r.result() == null || r.result().filePath() == null) return null;
+        var f = r.result();
+        if (f.fileSize() != null && f.fileSize() > MAX_ARCHIVO) return null;
+        try {
+            byte[] bytes = archivos.get().uri(f.filePath()).retrieve().body(byte[].class);
+            if (bytes == null || bytes.length > MAX_ARCHIVO) return null;
+            return new Archivo(bytes, tipoSegunNombre(f.filePath()));
+        } catch (Exception e) {
+            log.warn("Telegram descarga no disponible ({})", e.getClass().getSimpleName());   // sin la URL (amenaza 3)
+            return null;
+        }
+    }
+
+    // Solo se sirven imágenes y PDF; cualquier otra extensión se entrega como descarga binaria
+    private static String tipoSegunNombre(String ruta) {
+        var r = ruta.toLowerCase();
+        if (r.endsWith(".jpg") || r.endsWith(".jpeg")) return "image/jpeg";
+        if (r.endsWith(".png")) return "image/png";
+        if (r.endsWith(".webp")) return "image/webp";
+        if (r.endsWith(".pdf")) return "application/pdf";
+        return "application/octet-stream";
     }
 
     public boolean esSimulacion() {

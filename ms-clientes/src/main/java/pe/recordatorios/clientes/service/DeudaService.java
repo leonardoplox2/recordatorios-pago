@@ -19,6 +19,7 @@ import pe.recordatorios.clientes.evento.EventosDeuda;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 
@@ -102,6 +103,19 @@ public class DeudaService {
         eventos.publicar("actualizada", d);   // ms-recordatorios pausará los avisos de cobro
     }
 
+    // Lo llama el listener cuando el cliente envía el voucher. El voucher también cuenta como
+    // reporte de pago: si llega antes que el «Ya pagué» (eventos en colas distintas), igual queda PAGO_REPORTADO
+    public void guardarComprobante(Long deudaId, Long clienteId, String archivoId) {
+        var d = deudas.findById(deudaId).orElse(null);
+        if (d == null || d.getEstado() == EstadoDeuda.PAGADA || !d.getCliente().getId().equals(clienteId)
+                || archivoId.length() > 200) {
+            return;
+        }
+        d.setComprobanteId(archivoId);
+        d.setComprobanteEn(LocalDateTime.now());
+        reportarPago(deudaId);
+    }
+
     @Transactional(readOnly = true)
     public PerfilPago perfil(Long clienteId) {
         clienteService.buscar(clienteId);
@@ -153,6 +167,7 @@ public class DeudaService {
                 if (d.getEstado() != EstadoDeuda.PAGADA) {   // repetir la petición no cambia la fecha de pago
                     d.setEstado(EstadoDeuda.PAGADA);
                     d.setFechaPago(LocalDate.now());
+                    eventos.pagoRevisado(d, "CONFIRMADO");
                 }
             }
             case PENDIENTE -> {
@@ -160,6 +175,10 @@ public class DeudaService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se puede rechazar un pago reportado");
                 }
                 d.setEstado(estadoSegunFecha(d.getFechaVencimiento()));
+                // "No recibido": el voucher ya no vale; si vuelve a pagar, enviará otro
+                d.setComprobanteId(null);
+                d.setComprobanteEn(null);
+                eventos.pagoRevisado(d, "RECHAZADO");
             }
             default -> throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "El estado " + nuevo + " lo asigna el sistema, no se puede poner a mano");

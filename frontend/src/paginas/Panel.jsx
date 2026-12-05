@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { CircleCheckBig, Send, TriangleAlert, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { api } from '../api.js'
+import { api, BASE } from '../api.js'
 import { useApi } from '../useApi.js'
-import { dinero, fecha } from '../formato.js'
+import { dinero, fecha, fechaHora } from '../formato.js'
 import Problema from '../componentes/Problema.jsx'
 import Sello from '../componentes/Sello.jsx'
 
@@ -25,7 +25,7 @@ export default function Panel() {
       <section>
         <h1 className="text-3xl font-bold tracking-tight">Pagos por confirmar</h1>
         <p className="mt-1 max-w-prose text-tinta/70">
-          Clientes que pulsaron «Ya pagué» en Telegram. Revisa que el dinero llegó y confirma el pago.
+          Clientes que pulsaron «Ya pagué» en Telegram. Revisa su voucher y que el dinero llegó, y confirma el pago.
         </p>
         <Problema error={porConfirmar.error} />
         {lista && lista.length === 0 && (
@@ -53,6 +53,7 @@ export default function Panel() {
 function PagoPorConfirmar({ deuda, alResolver }) {
   const [estado, setEstado] = useState('listo')   // listo | enviando | confirmado
   const [error, setError] = useState(null)
+  const [verVoucher, setVerVoucher] = useState(false)
 
   // PAGADA = el admin confirma · PENDIENTE = el dinero no llegó (vuelven los recordatorios)
   async function cambiar(nuevoEstado) {
@@ -80,6 +81,18 @@ function PagoPorConfirmar({ deuda, alResolver }) {
       </div>
       <p className="cifra text-lg font-bold">{dinero(deuda.monto)}</p>
 
+      {deuda.comprobanteId ? (
+        <button
+          onClick={() => setVerVoucher((v) => !v)}
+          aria-expanded={verVoucher}
+          className="rounded-xl border border-linea bg-white/5 px-4 py-2 hover:bg-white/10"
+        >
+          {verVoucher ? 'Ocultar voucher' : 'Ver voucher'}
+        </button>
+      ) : (
+        <p className="text-sm text-tinta/60">Sin voucher todavía</p>
+      )}
+
       {estado === 'confirmado' ? (
         <Sello animado>Pagado</Sello>
       ) : (
@@ -101,7 +114,35 @@ function PagoPorConfirmar({ deuda, alResolver }) {
         </div>
       )}
       {error && <p role="alert" className="w-full text-sm text-vencida">{error}</p>}
+      {verVoucher && <Voucher deuda={deuda} />}
     </li>
+  )
+}
+
+// El voucher se pide a ms-telegram, que lo descarga de Telegram en el momento.
+// Si no es una imagen (PDF), <img> falla y se ofrece abrirlo en otra pestaña.
+function Voucher({ deuda }) {
+  const url = `${BASE}/api/telegram/comprobantes/${deuda.id}`
+  const [falla, setFalla] = useState(false)
+  return (
+    <div className="w-full">
+      {!falla && (
+        <a href={url} target="_blank" rel="noreferrer" title="Abrir en tamaño completo">
+          <img
+            src={url}
+            alt={`Voucher de ${deuda.clienteNombre} por ${deuda.concepto}`}
+            onError={() => setFalla(true)}
+            className="max-h-96 rounded-xl border border-linea bg-black/20 object-contain"
+          />
+        </a>
+      )}
+      <p className="mt-2 text-sm text-tinta/70">
+        {falla ? 'No se puede mostrar aquí (puede ser un PDF). ' : `Enviado el ${fechaHora(deuda.comprobanteEn)}. `}
+        <a href={url} target="_blank" rel="noreferrer" className="underline hover:text-tinta">
+          Abrir voucher
+        </a>
+      </p>
+    </div>
   )
 }
 

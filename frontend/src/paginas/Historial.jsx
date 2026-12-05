@@ -17,6 +17,7 @@ const QUE_PASO = {
   CONSULTA: 'Consultó sus deudas',
   TEXTO: 'Escribió un mensaje',
   VINCULACION: 'Vinculó su Telegram',
+  COMPROBANTE: 'Envió su voucher',
   DESCONOCIDO: 'Respuesta sin tipo',
 }
 

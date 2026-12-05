@@ -67,7 +67,8 @@ Cambiar `fechaVencimiento` (prórroga) reprograma los recordatorios.
 // Deuda
 { "id": 12, "clienteId": 4, "clienteNombre": "Juan Pérez", "concepto": "Cuota 3 - Préstamo",
   "monto": 350.00, "fechaVencimiento": "2026-12-05", "estado": "PENDIENTE",
-  "fechaPago": null, "diasParaVencer": 4 }   // negativo = días de atraso
+  "fechaPago": null, "diasParaVencer": 4,    // negativo = días de atraso
+  "comprobanteId": null, "comprobanteEn": null }   // voucher de Telegram (lo pone comprobante.recibido)
 
 // PerfilPago
 { "clienteId": 4, "totalDeudas": 6, "pagadasATiempo": 3, "pagadasTarde": 1,

@@ -23,6 +23,7 @@ Datos personales de deudores (nombre, DNI, teléfono, deudas), token del bot, es
 | 8 | **Spam al bot** (un chat envía cientos de mensajes) | ms-telegram | Ignorar más de 20 mensajes por minuto del mismo chat | 9 |
 | 9 | **Acceso directo a microservicios** saltándose el gateway | Docker | En `docker-compose` solo publicar los puertos 8080 (gateway) y 5173 (frontend); RabbitMQ y Postgres con contraseñas por variable de entorno, no `guest`/`postgres` | 12 |
 | 10 | **Repudio**: no saber quién reportó o confirmó un pago | ms-seguimiento | Registrar cada respuesta con `chatId`, tipo y fecha | 10 |
+| 11 | **Archivo malicioso como voucher** (ejecutable, HTML, archivo enorme) o voucher pegado a una deuda ajena | ms-telegram, ms-clientes | Solo fotos, `image/*` o PDF de hasta 10 MB; la deuda debe ser del cliente del chat y no estar `PAGADA`. Solo se guarda el `file_id`; la imagen se descarga de Telegram al verla, con su `Content-Type` real y `nosniff` (otro tipo se entrega como descarga, nunca se muestra) | voucher |
 
 ## Reglas fijas
 - Secretos **solo** en variables de entorno. `.env` está en `.gitignore`; se sube un `.env.example` con valores de ejemplo.

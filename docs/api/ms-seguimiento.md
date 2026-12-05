@@ -34,7 +34,7 @@ Base `db_seguimiento`. Solo **escucha eventos y consulta**: nadie modifica el hi
 | Categoría | Tipo | Viene de |
 |---|---|---|
 | `NOTIFICACION` | `ENVIADO` · `FALLIDO` | `notificacion.resultado` (`exito` true/false; `error` → `detalle`) |
-| `RESPUESTA` | `YA_PAGUE` · `PRORROGA` · `CONSULTA` · `TEXTO` · `VINCULACION` | `respuesta.recibida` (`texto` → `detalle`) |
+| `RESPUESTA` | `YA_PAGUE` · `PRORROGA` · `CONSULTA` · `TEXTO` · `VINCULACION` · `COMPROBANTE` | `respuesta.recibida` (`texto` → `detalle`) |
 
 ## Eventos que escucha
 | Routing key | Cola |

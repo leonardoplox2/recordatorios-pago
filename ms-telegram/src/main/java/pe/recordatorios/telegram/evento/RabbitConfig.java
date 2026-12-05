@@ -11,6 +11,7 @@ public class RabbitConfig {
 
     public static final String EXCHANGE = "pagos.events";
     public static final String COLA = "telegram.mensajes";
+    public static final String COLA_PAGOS = "telegram.pagos";
 
     @Bean
     TopicExchange exchange() {
@@ -25,6 +26,16 @@ public class RabbitConfig {
     @Bean
     Binding binding(Queue cola, TopicExchange exchange) {
         return BindingBuilder.bind(cola).to(exchange).with("mensaje.generado");
+    }
+
+    @Bean
+    Queue colaPagos() {
+        return QueueBuilder.durable(COLA_PAGOS).build();
+    }
+
+    @Bean
+    Binding bindingPagos(Queue colaPagos, TopicExchange exchange) {
+        return BindingBuilder.bind(colaPagos).to(exchange).with("pago.revisado");
     }
 
     @Bean

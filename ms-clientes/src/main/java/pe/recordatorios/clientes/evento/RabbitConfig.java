@@ -11,6 +11,7 @@ public class RabbitConfig {
 
     public static final String EXCHANGE = "pagos.events";
     public static final String COLA_RESPUESTAS = "clientes.respuestas";
+    public static final String COLA_COMPROBANTES = "clientes.comprobantes";
 
     // Spring crea el exchange, la cola y el binding en RabbitMQ al arrancar (si no existen)
     @Bean
@@ -26,6 +27,16 @@ public class RabbitConfig {
     @Bean
     Binding bindingRespuestas(Queue colaRespuestas, TopicExchange exchange) {
         return BindingBuilder.bind(colaRespuestas).to(exchange).with("respuesta.recibida");
+    }
+
+    @Bean
+    Queue colaComprobantes() {
+        return QueueBuilder.durable(COLA_COMPROBANTES).build();
+    }
+
+    @Bean
+    Binding bindingComprobantes(Queue colaComprobantes, TopicExchange exchange) {
+        return BindingBuilder.bind(colaComprobantes).to(exchange).with("comprobante.recibido");
     }
 
     // Mensajes en JSON (legible en el panel de RabbitMQ y entendible por cualquier lenguaje)

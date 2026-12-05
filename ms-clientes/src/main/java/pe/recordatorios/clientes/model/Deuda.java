@@ -39,6 +39,12 @@ public class Deuda {
 
     private LocalDate fechaPago;
 
+    // Voucher que el cliente envió por Telegram: solo el file_id (la imagen queda en Telegram)
+    @Column(length = 200)
+    private String comprobanteId;
+
+    private LocalDateTime comprobanteEn;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime creadoEn = LocalDateTime.now();
 }

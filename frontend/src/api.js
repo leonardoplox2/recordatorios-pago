@@ -1,5 +1,5 @@
 // En la fase 12 (Docker) se cambiará con la variable VITE_API_URL
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+export const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
 // Llama al gateway y devuelve el JSON. Si falla, lanza un Error con el mensaje del backend (Problem Details)
 export async function api(ruta, { method = 'GET', body } = {}) {
